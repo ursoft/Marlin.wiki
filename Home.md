@@ -26,3 +26,4 @@
 * Предопределенные материалы и температуры. У меня PLA и SBS, с моими любимыми значениями.
 * [Настройки драйверов ШД отличаются от стокового изделия](https://github.com/ursoft/Marlin/issues/32)
 * [Включена поддержка длинных имен для Octoprint](https://github.com/ursoft/Marlin/issues/26)
+* [Включена поддержка датчика 3dtouch](https://github.com/ursoft/Marlin/issues/38). Задействован Ymax. Его резервно дублирует стоковый датчик Zmin.
