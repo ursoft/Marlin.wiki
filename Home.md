@@ -35,3 +35,80 @@
 * [Включена поддержка длинных имен для Octoprint](https://github.com/ursoft/Marlin/issues/26)
 * [Включена поддержка датчика 3dtouch](https://github.com/ursoft/Marlin/issues/38). Задействован Ymax. Его резервно дублирует стоковый датчик Zmin.
 * [Ручная калибровка стола по 3 точкам](https://github.com/ursoft/Marlin/issues/42) происходит на повышенной высоте (0.5), чтобы не задевать мягкий коврик, а использовать щуп.
+### Как мне получить некоторые функции из этого репозитория в свой форк Марлина?
+Идеально было бы добавить имеющийся здесь функционал в основной репозиторий Марлина. От pull request меня удерживает понимание того факта, что универсальность моих изменений достаточна для меня, но недостаточна для всех (и будь я на месте разработчиков Марлина, я бы не был рад изменениям в том виде, как они представлены тут). Если кто-то проведет такую работу и в итоге мои наработки окажутся где-то еще, буду очень рад. А я лишь приведу перечень действий по упрощению переноса моих коммитов в Ваш форк (предполагается, что у Вас уже настроена рабочая копия и Вы уже делали commit и push в него при помощи консольного клиента git, статус рабочей копии = clean):
+1. Добавить мой репозиторий в список внешних источников (remotes) с именем ursoft (однократное действие):
+`git remote add ursoft https://github.com/ursoft/Marlin.git`
+команда ничего не должна выдать
+2. Вытащить с гитхаба мои правки (если нужные не были получены ранее):
+`git fetch ursoft`
+3. Найти идентификаторы всех моих коммитов, составляющих нужную функцию. Далее будем разбирать пример про кулер обдува колдэнда. Сходив в [этот](https://github.com/ursoft/Marlin/issues/2) запрос, получаем список коммитов: { [f959c57](https://github.com/ursoft/Marlin/commit/f959c57c9fa3995c3d226add496331969f47359e), [
+d3a8ba5](https://github.com/ursoft/Marlin/commit/d3a8ba56b1ce3250d8bbeaaa355658a315fb8673) }, отсортированный по дате. Выполняем для каждого **git cherry-pick**:
+
+`>git cherry-pick f959c57`
+
+`error: could not apply f959c57... fix #2`
+
+`hint: after resolving the conflicts, mark the corrected paths`
+
+`hint: with 'git add <paths>' or 'git rm <paths>'`
+
+`hint: and commit the result with 'git commit'`
+
+В моем случае случился конфликт - git не смог автоматически разрешить пару мест, решаю самостоятельно следующим образом:
+в Marlin\Configuration_adv.h место конфликта 
+
+`<<<<<<< HEAD`
+
+`#define EXTRUDER_AUTO_FAN_SPEED 255   // 255 == full speed`
+
+`#define CHAMBER_AUTO_FAN_TEMPERATURE 30`
+
+`#define CHAMBER_AUTO_FAN_SPEED 255`
+
+`=======`
+
+`#define EXTRUDER_AUTO_FAN_SPEED 200   // 255 == full speed`
+
+`#define EXTRUDER_AUTO_FAN_SPEED_CONFIGURABLE`
+
+`//#define CHAMBER_AUTO_FAN_TEMPERATURE 30`
+
+`//#define CHAMBER_AUTO_FAN_SPEED 255`
+
+`>>>>>>> f959c57... fix #2`
+
+превращаю в 
+
+`#define EXTRUDER_AUTO_FAN_SPEED 200   // 255 == full speed`
+
+`#define EXTRUDER_AUTO_FAN_SPEED_CONFIGURABLE`
+
+`//#define CHAMBER_AUTO_FAN_TEMPERATURE 30`
+
+`//#define CHAMBER_AUTO_FAN_SPEED 255`
+
+а в Marlin\src\inc\SanityCheck.h место 
+
+`<<<<<<< HEAD`
+
+`#if HAS_AUTO_FAN && EXTRUDER_AUTO_FAN_SPEED != 255 && DISABLED(NO_COMPILE_TIME_PWM)`
+
+`  #define AF_ERR_SUFF "_AUTO_FAN_PIN is not a PWM pin. Set EXTRUDER_AUTO_FAN_SPEED to 255."`
+
+`=======`
+
+`#if HAS_AUTO_FAN && (EXTRUDER_AUTO_FAN_SPEED != 255 || ENABLED(EXTRUDER_AUTO_FAN_SPEED_CONFIGURABLE))`
+
+`  #define AF_ERR_SUFF "_AUTO_FAN_PIN is not a PWM pin. Set EXTRUDER_AUTO_FAN_SPEED to 255 and disable `
+`EXTRUDER_AUTO_FAN_SPEED_CONFIGURABLE."`
+
+`>>>>>>> f959c57... fix #2`
+
+превращаю в 
+
+`#if HAS_AUTO_FAN && (EXTRUDER_AUTO_FAN_SPEED != 255 || ENABLED(EXTRUDER_AUTO_FAN_SPEED_CONFIGURABLE)) && DISABLED(NO_COMPILE_TIME_PWM)`
+
+`  #define AF_ERR_SUFF "_AUTO_FAN_PIN is not a PWM pin. Set EXTRUDER_AUTO_FAN_SPEED to 255 and disable EXTRUDER_AUTO_FAN_SPEED_CONFIGURABLE."`
+
+После `git add Marlin\Configuration_adv.h`, `git add Marlin\src\inc\SanityCheck.h` и `git commit -m "ursoft#2 part1"` продолжаю `git cherry-pick d3a8ba5` - без конфликтов, поэтому правки и коммит не нужны. В Вашем случае может не быть конфликтов вовсе, или они будут другими - для их исправления могут понадобиться знания истории изменения Марлина, Си++ итд.
